@@ -291,8 +291,11 @@ function renderResult(d){
       break;
     case 'approved':
       message = `${t('status.msgApproved',L)} ${d.deliveryAddress || '—'}`;
+      // A manually-uploaded visa (set by admin) replaces the generated one entirely — view only, no download button
       actionButtons = `${reasonBox}
-        <button class="btn btn-blue" id="downloadVisaBtn" onclick="downloadVisa()">📄 ${t('status.downloadVisaBtn',L)}</button>
+        ${d.manualVisaUrl
+          ? `<button class="btn btn-blue" onclick="viewManualVisa('${d.manualVisaUrl}')">📄 ${t('status.viewVisaBtn',L)}</button>`
+          : `<button class="btn btn-blue" id="downloadVisaBtn" onclick="downloadVisa()">📄 ${t('status.downloadVisaBtn',L)}</button>`}
         <button class="btn btn-outline" onclick="downloadDecisionLetter()">📄 ${t('status.downloadDecisionBtn',L)}</button>`;
       break;
     case 'action_needed':
@@ -378,6 +381,30 @@ document.addEventListener('DOMContentLoaded', ()=>{
   const screen = document.getElementById('langPickerScreen');
   if(screen) screen.addEventListener('click', function(e){ if(e.target===this) closeLangPicker(); });
 });
+
+// Opens an admin-uploaded manual visa in a view-only embedded viewer.
+// Note: this raises the bar against casual downloading (no visible toolbar, no
+// right-click menu) but cannot make a file fully undownloadable once it's sent
+// to the browser — a determined user can still get it via dev tools, print-to-PDF, etc.
+window.viewManualVisa = function(url){
+  const w = window.open('', '_blank');
+  if(!w){ alert('Please allow pop-ups to view your visa document.'); return; }
+  w.document.write(`
+    <!DOCTYPE html><html><head><title>Visa Document</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+      html,body{margin:0;height:100%;background:#1a1a1a}
+      .bar{background:#0B1B3A;color:#F5F3DC;font-family:system-ui,sans-serif;font-size:13px;
+           padding:10px 16px;text-align:center;letter-spacing:.3px}
+      iframe{width:100%;height:calc(100% - 40px);border:none;display:block}
+    </style></head>
+    <body oncontextmenu="return false">
+      <div class="bar">Visa Document — view only</div>
+      <iframe src="${url}#toolbar=0&navpanes=0&scrollbar=0" oncontextmenu="return false"></iframe>
+    </body></html>
+  `);
+  w.document.close();
+};
 
 window.downloadVisa = async function(){
   if(!currentResultData) return;
